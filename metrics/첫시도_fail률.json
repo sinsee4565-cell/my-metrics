@@ -1,0 +1,41 @@
+{
+  "id": "first_attempt_fail_rate",
+  "name": "첫 시도 fail률",
+  "purpose": "월간 보고서에서, 그 달에 한 첫 시험 중 불합격(fail)이 얼마나 되는지 보고한다",
+  "kind": "base",
+  "unit": "%",
+  "elements": {
+    "numerator": "그 달 첫 시도(attempt = 1) 시험 중 result = 'fail' 인 건수 (로트 × 시험 항목 1건 = 1)",
+    "denominator": "그 달 첫 시도(attempt = 1) 시험 건수",
+    "period": "월 단위. 기준은 시험일(test_results.test_date)",
+    "filter": "첫 시도(attempt = 1)만",
+    "exclusion": "시험 4개 항목의 첫 시도가 다 있지 않은 로트 (데이터 끝에서 시험이 끝나지 않은 로트)",
+    "min_sample": { "value": 200, "reason": "설비나 제품별로 나눌 때 fail 몇 건 차이로 비율이 흔들리지 않게" }
+  },
+  "sql": "WITH c AS (SELECT lot_id FROM test_results WHERE attempt = 1 GROUP BY lot_id HAVING COUNT(DISTINCT test_item) = 4) SELECT COUNT(*) FILTER (WHERE t.result = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results t JOIN c ON c.lot_id = t.lot_id WHERE t.attempt = 1 AND t.test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+  "sources": ["test_results.lot_id", "test_results.test_item", "test_results.attempt", "test_results.test_date", "test_results.result"],
+  "rejected": [
+    {
+      "name": "재시험까지 모든 시도",
+      "sql": "WITH c AS (SELECT lot_id FROM test_results WHERE attempt = 1 GROUP BY lot_id HAVING COUNT(DISTINCT test_item) = 4) SELECT COUNT(*) FILTER (WHERE t.result = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results t JOIN c ON c.lot_id = t.lot_id WHERE t.test_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "재시험한 로트·항목이 분자와 분모에 한 번 더 들어가 같은 시험을 두 번 센다"
+    },
+    {
+      "name": "재시험 후 최종 결과",
+      "sql": "WITH c AS (SELECT lot_id FROM test_results WHERE attempt = 1 GROUP BY lot_id HAVING COUNT(DISTINCT test_item) = 4), f AS (SELECT lot_id, test_item, MIN(test_date) FILTER (WHERE attempt = 1) AS d1, arg_max(result, attempt) AS rf FROM test_results GROUP BY lot_id, test_item) SELECT COUNT(*) FILTER (WHERE f.rf = 'fail') AS numerator, COUNT(*) AS denominator FROM f JOIN c ON c.lot_id = f.lot_id WHERE f.d1 BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "재시험에서 통과한 건이 빠져 첫 시험에서 드러난 불량이 보이지 않는다"
+    },
+    {
+      "name": "로트 단위 (항목 하나라도 fail이면 fail 로트)",
+      "sql": "WITH c AS (SELECT lot_id FROM test_results WHERE attempt = 1 GROUP BY lot_id HAVING COUNT(DISTINCT test_item) = 4), l AS (SELECT t.lot_id, MIN(t.test_date) AS d, bool_or(t.result = 'fail') AS f FROM test_results t JOIN c ON c.lot_id = t.lot_id WHERE t.attempt = 1 GROUP BY t.lot_id) SELECT COUNT(*) FILTER (WHERE f) AS numerator, COUNT(*) AS denominator FROM l WHERE d BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "항목 하나만 떨어져도 로트 전체가 fail로 잡혀 어느 시험 항목이 문제인지 섞인다"
+    },
+    {
+      "name": "투입일 기준 월",
+      "sql": "WITH c AS (SELECT lot_id FROM test_results WHERE attempt = 1 GROUP BY lot_id HAVING COUNT(DISTINCT test_item) = 4) SELECT COUNT(*) FILTER (WHERE t.result = 'fail') AS numerator, COUNT(*) AS denominator FROM test_results t JOIN c ON c.lot_id = t.lot_id JOIN lots l ON l.lot_id = t.lot_id WHERE t.attempt = 1 AND l.start_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
+      "reason": "월말에 투입한 로트는 시험이 다음 달에 있어 그 달 값이 시험이 끝날 때까지 정해지지 않는다"
+    }
+  ],
+  "unanswerable": "어느 설비·공정 때문에 fail이 났는지(공정 이력과 시험은 로트로만 이어진다) · 제품 한 개가 여러 항목에서 함께 불량인지(불량은 항목별 수량만 있다)",
+  "decision": null
+}

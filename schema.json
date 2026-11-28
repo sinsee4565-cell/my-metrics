@@ -1,0 +1,226 @@
+{
+ "note": "한 줄이 무엇인지(grain)는 사람이 정한 것입니다. 조인하기 전에 반드시 봅니다.",
+ "tables": {
+  "equipment": {
+   "grain": "설비 1대",
+   "rows": 60,
+   "columns": [
+    {
+     "name": "equip_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "equip_type",
+     "type": "VARCHAR",
+     "values": [
+      "본딩",
+      "식각",
+      "증착",
+      "패키징"
+     ]
+    },
+    {
+     "name": "line",
+     "type": "VARCHAR",
+     "values": [
+      "L1",
+      "L2",
+      "L3",
+      "L4"
+     ]
+    },
+    {
+     "name": "vendor",
+     "type": "VARCHAR",
+     "values": [
+      "A사",
+      "B사",
+      "C사"
+     ]
+    },
+    {
+     "name": "install_date",
+     "type": "DATE"
+    }
+   ]
+  },
+  "lots": {
+   "grain": "생산 로트 1개",
+   "rows": 2882,
+   "columns": [
+    {
+     "name": "lot_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "product",
+     "type": "VARCHAR",
+     "values": [
+      "M-100",
+      "M-200",
+      "M-300",
+      "M-400"
+     ]
+    },
+    {
+     "name": "start_date",
+     "type": "DATE"
+    },
+    {
+     "name": "qty_in",
+     "type": "INTEGER"
+    }
+   ]
+  },
+  "process_runs": {
+   "grain": "로트 × 공정 단계 (공정 이력 1건, 로트당 4건)",
+   "rows": 11504,
+   "columns": [
+    {
+     "name": "run_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "lot_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "step",
+     "type": "VARCHAR",
+     "values": [
+      "본딩",
+      "식각",
+      "증착",
+      "패키징"
+     ]
+    },
+    {
+     "name": "equip_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "run_date",
+     "type": "DATE"
+    },
+    {
+     "name": "qty_in",
+     "type": "INTEGER"
+    }
+   ]
+  },
+  "test_results": {
+   "grain": "로트 × 시험 항목 × 시도 (시험 1회, 로트당 4~8건)",
+   "rows": 11840,
+   "columns": [
+    {
+     "name": "test_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "lot_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "test_item",
+     "type": "VARCHAR",
+     "values": [
+      "X-ray",
+      "외관",
+      "전기특성",
+      "치수"
+     ]
+    },
+    {
+     "name": "attempt",
+     "type": "INTEGER"
+    },
+    {
+     "name": "test_date",
+     "type": "DATE"
+    },
+    {
+     "name": "result",
+     "type": "VARCHAR",
+     "values": [
+      "fail",
+      "pass"
+     ]
+    },
+    {
+     "name": "defect_type",
+     "type": "VARCHAR",
+     "values": [
+      "누설전류",
+      "단선",
+      "두께편차",
+      "보이드",
+      "선폭편차",
+      "스크래치",
+      "이물",
+      "접합불량"
+     ]
+    },
+    {
+     "name": "defect_qty",
+     "type": "INTEGER"
+    }
+   ]
+  },
+  "equipment_daily": {
+   "grain": "설비 × 일 (하루 센서 평균)",
+   "rows": 22200,
+   "columns": [
+    {
+     "name": "equip_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "sensor_date",
+     "type": "DATE"
+    },
+    {
+     "name": "vibration",
+     "type": "DOUBLE"
+    },
+    {
+     "name": "avg_temp",
+     "type": "DOUBLE"
+    },
+    {
+     "name": "power_kwh",
+     "type": "DOUBLE"
+    }
+   ]
+  },
+  "maintenance_logs": {
+   "grain": "정비 이력 1건",
+   "rows": 378,
+   "columns": [
+    {
+     "name": "log_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "equip_id",
+     "type": "VARCHAR"
+    },
+    {
+     "name": "log_date",
+     "type": "DATE"
+    },
+    {
+     "name": "log_type",
+     "type": "VARCHAR",
+     "values": [
+      "긴급수리",
+      "정기PM"
+     ]
+    },
+    {
+     "name": "downtime_h",
+     "type": "DOUBLE"
+    }
+   ]
+  }
+ }
+}

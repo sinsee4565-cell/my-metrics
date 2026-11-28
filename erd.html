@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>생산·품질 ERD</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; }
+  }
+  :root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --card:#151b23; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; line-height:1.6; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: .92rem; }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+  .diagram svg { max-width: 100%; height: auto; }
+  h2 { font-size: 1.1rem; margin: 28px 0 8px; }
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; }
+  .note { color: var(--muted); font-size: .88rem; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>생산·품질 ERD</h1>
+  <p class="sub">data/ 의 6개 테이블. 키 컬럼과 지표 계산에 쓰는 컬럼만 표시했습니다. 선은 컬럼 이름이 아니라 실제 값이 이어지는지 데이터로 확인한 관계만 그렸습니다. 점선은 일부만 이어지는 관계입니다.</p>
+
+  <div class="diagram">
+<pre class="mermaid">
+erDiagram
+  equipment ||--|{ process_runs : "equip_id"
+  equipment ||--|{ equipment_daily : "equip_id"
+  equipment ||--|{ maintenance_logs : "equip_id"
+  lots ||--|{ process_runs : "lot_id"
+  lots ||--o{ test_results : "lot_id"
+  process_runs }o..o| equipment_daily : "equip_id + run_date = sensor_date (73%)"
+
+  equipment {
+    string equip_id PK "EQ01~EQ60"
+    string equip_type "공정 종류"
+    string line "L1~L4"
+  }
+  lots {
+    string lot_id PK
+    string product "M-100~M-400"
+    date start_date "투입일"
+    int qty_in "투입 수량"
+  }
+  process_runs {
+    string run_id PK
+    string lot_id FK
+    string equip_id FK
+    string step "증착 식각 본딩 패키징"
+    date run_date
+  }
+  test_results {
+    string test_id PK
+    string lot_id FK
+    string test_item "외관 치수 전기특성 X-ray"
+    int attempt "1 첫 시험, 2 재시험"
+    date test_date
+    string result "pass fail"
+    string defect_type "fail일 때만"
+    int defect_qty "pass는 0"
+  }
+  equipment_daily {
+    string equip_id PK,FK
+    date sensor_date PK
+    float vibration "진동 mm/s"
+  }
+  maintenance_logs {
+    string log_id PK
+    string equip_id FK
+    date log_date
+    string log_type "정기PM 긴급수리"
+    float downtime_h "중단 시간"
+  }
+</pre>
+  </div>
+  <p class="note">빠진 컬럼: equipment.vendor · install_date(설치일 이전 기록이 있어 신뢰하기 어려움), process_runs.qty_in(lots.qty_in과 모든 행이 같은 값), equipment_daily.avg_temp · power_kwh.</p>
+
+  <h2>테이블마다 한 행이 뜻하는 것</h2>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>테이블</th><th>한 행 =</th><th>키</th><th class="num">행 수</th></tr></thead>
+    <tbody>
+      <tr><td><code>equipment</code></td><td>설비 1대 (공정마다 15대)</td><td><code>equip_id</code></td><td class="num">60</td></tr>
+      <tr><td><code>lots</code></td><td>생산 로트 1개 (한 번에 투입한 묶음)</td><td><code>lot_id</code></td><td class="num">2,882</td></tr>
+      <tr><td><code>process_runs</code></td><td>로트 하나가 공정 1단계를 거친 이력 1건. 로트당 최대 4건</td><td><code>run_id</code> (= <code>lot_id</code> + <code>step</code>)</td><td class="num">11,504</td></tr>
+      <tr><td><code>test_results</code></td><td>로트의 시험 항목 1개를 한 번 시도한 것. 재시험이면 같은 항목에 행이 하나 더 생김</td><td><code>test_id</code> (= <code>lot_id</code> + <code>test_item</code> + <code>attempt</code>)</td><td class="num">11,840</td></tr>
+      <tr><td><code>equipment_daily</code></td><td>설비 1대의 하루 센서 평균 (공휴일 뺀 평일)</td><td><code>equip_id</code> + <code>sensor_date</code></td><td class="num">22,200</td></tr>
+      <tr><td><code>maintenance_logs</code></td><td>정비 1건 (정기PM 또는 긴급수리)</td><td><code>log_id</code></td><td class="num">378</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">조인 주의: process_runs와 test_results는 직접 이어지지 않습니다. lot_id로 바로 붙이면 로트마다 공정 행 × 시험 행으로 늘어나 11,504행이 47,360행이 됩니다. 로트 단위로 먼저 줄인 뒤 붙여야 합니다.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  const dark = document.documentElement.dataset.theme === "dark" ||
+    (document.documentElement.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default", er: { useMaxWidth: true } });
+</script>
+</body>
+</html>
